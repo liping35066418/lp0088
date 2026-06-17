@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>园区动线判定 - 网格关卡</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>🧪 园区动线判定</h1>
+      <p class="subtitle">拖拽组件搭建合理园区布局，满足安全隔离、人员通行、通风分区规则</p>
+    </header>
+
+    <div class="main-content">
+      <aside class="sidebar left-sidebar">
+        <div class="panel">
+          <h2>📋 关卡选择</h2>
+          <div class="level-selector" id="levelSelector">
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>🧩 组件库</h2>
+          <div class="components-list" id="componentsList">
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>⚙️ 操作</h2>
+          <div class="actions">
+            <button class="btn btn-secondary" id="undoBtn" disabled>
+              ↩️ 撤销
+            </button>
+            <button class="btn btn-danger" id="clearBtn">
+              🗑️ 一键清空
+            </button>
+            <button class="btn btn-primary" id="validateBtn">
+              ✅ 验证布局
+            </button>
+            <button class="btn btn-success" id="simulateBtn" disabled>
+              🚶 模拟动线
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="game-area">
+        <div class="level-info" id="levelInfo">
+        </div>
+        <div class="grid-container" id="gridContainer">
+          <div class="grid" id="grid">
+          </div>
+        </div>
+        <div class="status-bar" id="statusBar">
+          <span class="status-text">开始拖拽组件到网格上搭建园区</span>
+        </div>
+      </main>
+
+      <aside class="sidebar right-sidebar">
+        <div class="panel">
+          <h2>📊 判定结果</h2>
+          <div class="validation-result" id="validationResult">
+            <p class="placeholder">点击「验证布局」查看判定结果</p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>📖 规则说明</h2>
+          <div class="rules-list">
+            <div class="rule-item">
+              <span class="rule-icon">🚶</span>
+              <div class="rule-content">
+                <h4>人员通行</h4>
+                <p>入口到出口必须有连续的通道</p>
+              </div>
+            </div>
+            <div class="rule-item">
+              <span class="rule-icon">🔒</span>
+              <div class="rule-content">
+                <h4>安全隔离</h4>
+                <p>试剂储存室不能与实验室直接相邻</p>
+              </div>
+            </div>
+            <div class="rule-item">
+              <span class="rule-icon">💨</span>
+              <div class="rule-content">
+                <h4>通风分区</h4>
+                <p>实验室和试剂室需连接通道或缓冲间</p>
+              </div>
+            </div>
+            <div class="rule-item">
+              <span class="rule-icon">🚪</span>
+              <div class="rule-content">
+                <h4>房间出入口</h4>
+                <p>所有实验室必须有通道可到达</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>📈 组件统计</h2>
+          <div class="stats-grid" id="statsGrid">
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="modal" id="successModal">
+    <div class="modal-content">
+      <div class="modal-icon">🎉</div>
+      <h2>恭喜通关！</h2>
+      <p>你的园区布局满足所有安全规范</p>
+      <button class="btn btn-primary" id="nextLevelBtn">下一关</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
