@@ -95,10 +95,25 @@ body {
   font-size: 0.9rem;
 }
 
-.level-btn .level-desc {
-  font-size: 0.75rem;
-  opacity: 0.8;
-  margin-top: 2px;
+.level-btn.completed {
+  border-color: #38a169;
+  background: #f0fff4;
+}
+
+.level-btn.completed.active {
+  border-color: #38a169;
+  background: #38a169;
+  color: white;
+}
+
+.level-btn .level-completed {
+  margin-left: 4px;
+}
+
+.level-btn .level-stars {
+  font-size: 0.8rem;
+  margin-top: 4px;
+  color: #d69e2e;
 }
 
 .components-list {
@@ -509,9 +524,17 @@ body {
   margin-bottom: 8px;
 }
 
-.modal-content p {
-  color: #718096;
+.modal-details {
   margin-bottom: 20px;
+}
+
+.modal-details p {
+  color: #718096;
+  margin-bottom: 8px;
+}
+
+.modal-details p:last-child {
+  margin-bottom: 0;
 }
 
 .modal-content .btn {

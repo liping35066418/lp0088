@@ -15,6 +15,105 @@ let isSimulating = false;
 let currentPath = null;
 let draggedComponent = null;
 
+let timerInterval = null;
+let elapsedSeconds = 0;
+let levelProgress = {};
+
+const STORAGE_KEY = 'lab-park-route-progress';
+
+function loadProgress() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      levelProgress = JSON.parse(saved);
+    }
+  } catch (e) {
+    console.error('加载进度失败:', e);
+    levelProgress = {};
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(levelProgress));
+  } catch (e) {
+    console.error('保存进度失败:', e);
+  }
+}
+
+function getLevelProgress(levelId) {
+  return levelProgress[levelId] || { completed: false, stars: 0, bestTime: null };
+}
+
+function updateLevelProgress(levelId, stars, time) {
+  const current = getLevelProgress(levelId);
+  if (!current.completed || stars > current.stars || (stars === current.stars && time < current.bestTime)) {
+    levelProgress[levelId] = {
+      completed: true,
+      stars: Math.max(current.stars, stars),
+      bestTime: current.bestTime === null ? time : Math.min(current.bestTime, time)
+    };
+    saveProgress();
+    return true;
+  }
+  return false;
+}
+
+function formatTime(seconds) {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function calculateStars(time, remainingComponents, level) {
+  const totalAvailable = Object.values(level.availableComponents).reduce((a, b) => a + b, 0);
+  const totalUsed = totalAvailable - remainingComponents;
+  const usageRatio = totalUsed / totalAvailable;
+
+  let timeScore = 0;
+  const gridSize = level.gridSize;
+  const baseTime = gridSize * 15;
+  if (time <= baseTime) {
+    timeScore = 3;
+  } else if (time <= baseTime * 1.5) {
+    timeScore = 2;
+  } else {
+    timeScore = 1;
+  }
+
+  let componentScore = 0;
+  if (usageRatio <= 0.5) {
+    componentScore = 3;
+  } else if (usageRatio <= 0.75) {
+    componentScore = 2;
+  } else {
+    componentScore = 1;
+  }
+
+  const avgScore = (timeScore + componentScore) / 2;
+  if (avgScore >= 2.5) return 3;
+  if (avgScore >= 1.5) return 2;
+  return 1;
+}
+
+function startTimer() {
+  stopTimer();
+  elapsedSeconds = 0;
+  timerInterval = setInterval(() => {
+    elapsedSeconds++;
+    updateStatusDisplay();
+  }, 1000);
+  updateStatusDisplay();
+}
+
+function stopTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+  updateStatusDisplay();
+}
+
 const gridEl = document.getElementById('grid');
 const levelSelectorEl = document.getElementById('levelSelector');
 const componentsListEl = document.getElementById('componentsList');
@@ -33,9 +132,12 @@ async function loadLevels() {
   try {
     const response = await fetch(`${API_BASE}/levels`);
     const levels = await response.json();
+    loadProgress();
     renderLevelSelector(levels);
-    if (levels.length > 0) {
+    if (levels.length > 0 && !currentLevel) {
       loadLevel(levels[0].id);
+    } else if (currentLevel) {
+      renderLevelSelector(levels);
     }
   } catch (error) {
     console.error('加载关卡失败:', error);
@@ -44,12 +146,18 @@ async function loadLevels() {
 }
 
 function renderLevelSelector(levels) {
-  levelSelectorEl.innerHTML = levels.map(level => `
-    <button class="level-btn ${currentLevel && currentLevel.id === level.id ? 'active' : ''}" data-level-id="${level.id}">
-      <div class="level-name">第${level.id}关 - ${level.name}</div>
-      <div class="level-desc">${level.description}</div>
-    </button>
-  `).join('');
+  levelSelectorEl.innerHTML = levels.map(level => {
+    const progress = getLevelProgress(level.id);
+    const starsStr = '⭐'.repeat(progress.stars);
+    const completedBadge = progress.completed ? `<span class="level-completed">✅</span>` : '';
+    return `
+      <button class="level-btn ${currentLevel && currentLevel.id === level.id ? 'active' : ''} ${progress.completed ? 'completed' : ''}" data-level-id="${level.id}">
+        <div class="level-name">第${level.id}关 - ${level.name} ${completedBadge}</div>
+        <div class="level-desc">${level.description}</div>
+        ${progress.completed ? `<div class="level-stars">${starsStr}</div>` : ''}
+      </button>
+    `;
+  }).join('');
 
   levelSelectorEl.querySelectorAll('.level-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -84,6 +192,8 @@ async function loadLevel(levelId) {
     levelBtns.forEach(btn => {
       btn.classList.toggle('active', parseInt(btn.dataset.levelId) === levelId);
     });
+
+    startTimer();
   } catch (error) {
     console.error('加载关卡失败:', error);
   }
@@ -367,8 +477,15 @@ async function validateLayout() {
     }
     
     if (result.passed) {
+      stopTimer();
+      const remainingComponents = Object.values(componentCounts).reduce((a, b) => a + b, 0);
+      const stars = calculateStars(elapsedSeconds, remainingComponents, currentLevel);
+      const isNewBest = updateLevelProgress(currentLevel.id, stars, elapsedSeconds);
+      
       setStatus('🎉 恭喜！布局满足所有规范要求', 'success');
-      showSuccessModal();
+      showSuccessModal(elapsedSeconds, stars, isNewBest);
+      
+      loadLevels();
     } else {
       setStatus('布局不符合规范，请检查判定结果', 'error');
     }
@@ -553,13 +670,37 @@ function renderStats() {
   `;
 }
 
+let currentStatusText = '开始拖拽组件到网格上搭建园区';
+let currentStatusType = 'info';
+
 function setStatus(text, type = 'info') {
-  const statusText = statusBarEl.querySelector('.status-text');
-  statusText.textContent = text;
-  statusText.className = `status-text ${type}`;
+  currentStatusText = text;
+  currentStatusType = type;
+  updateStatusDisplay();
 }
 
-function showSuccessModal() {
+function updateStatusDisplay() {
+  const statusText = statusBarEl.querySelector('.status-text');
+  if (timerInterval) {
+    statusText.textContent = `用时 ${formatTime(elapsedSeconds)} · ${currentStatusText}`;
+  } else {
+    statusText.textContent = currentStatusText;
+  }
+  statusText.className = `status-text ${currentStatusType}`;
+}
+
+function showSuccessModal(time, stars, isNewBest) {
+  const starsStr = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+  const modalDetails = document.getElementById('modalDetails');
+  
+  let detailsHtml = `<p>本关用时：<strong>${formatTime(time)}</strong></p>`;
+  detailsHtml += `<p style="font-size: 2rem; margin: 12px 0;">${starsStr}</p>`;
+  if (isNewBest) {
+    detailsHtml += `<p style="color: #38a169; font-weight: 600;">🏆 新纪录！</p>`;
+  }
+  
+  modalDetails.innerHTML = detailsHtml;
+  
   successModal.classList.add('show');
 }
 
